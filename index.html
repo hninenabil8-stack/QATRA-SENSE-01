@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>QATRA Sense, prototype 3D</title>
+<meta name="claude:search" content="Maquette 3D interactive de QATRA Sense, un boîtier monté sur un tuyau avec capteur de débit et vanne motorisée. On peut tourner le modèle, zoomer et ouvrir le boîtier. Fond bleu clair, boîtier bleu marine.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#EAF6FB;--ink:#0B3C5D;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#071f30;--ink:#EAF6FB;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#071f30;--ink:#EAF6FB;color-scheme:dark}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:14px system-ui,sans-serif;display:flex;flex-direction:column}
+nav{padding:8px 10px;display:flex;flex-wrap:wrap;gap:6px}
+#list{max-height:22%;overflow:auto}
+button{font:inherit;border:1px solid var(--ink);background:none;color:var(--ink);border-radius:6px;padding:5px 9px;cursor:pointer}
+button[aria-pressed=true]{background:#FF7A1A;border-color:#FF7A1A;color:#071f30}
+#v{flex:1;min-height:0;touch-action:none;overflow:hidden;cursor:grab}
+#s{padding:6px 12px;font-weight:600}
+</style>
+</head>
+<body>
+<nav><button id="w">Fermer la vanne</button><button id="o">Ouvrir</button><button id="x">Tout démonter</button><button id="r">Remonter</button><button id="p">Zoom +</button><button id="m">Zoom −</button></nav>
+<div id="v"></div>
+<div id="s">QATRA Sense : glissez pour tourner, touchez une pièce pour la retirer.</div>
+<nav id="list"></nav>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const $=i=>document.getElementById(i),v=$('v'),S=new THREE.Scene(),C=new THREE.PerspectiveCamera(35,1,.1,200),R=new THREE.WebGLRenderer({antialias:true,alpha:true});
+R.setPixelRatio(Math.min(devicePixelRatio,2));v.appendChild(R.domElement);
+S.add(new THREE.HemisphereLight(0xffffff,0x405565,.8));
+const L=new THREE.DirectionalLight(0xffffff,.8);L.position.set(4,7,8);S.add(L);
+const G=new THREE.Group();S.add(G);
+const M=(c,m=.2,r=.45)=>new THREE.MeshStandardMaterial({color:c,metalness:m,roughness:r});
+const navy=M(0x0B3C5D),sky=M(0x1CA7C9),brass=M(0xc9a24a,.85,.3),steel=M(0xc3ccd2,.8,.28),black=M(0x17191c,.1,.6),green=M(0x14663f),blue=M(0x1f5fbf),red=M(0xb3261e),gold=M(0xe0b84a,.9,.3);
+function add(g,m,x,y,z,p){const o=new THREE.Mesh(g,m);o.position.set(x,y,z);p.add(o);return o}
+const box=(p,w,h,d,m,x,y,z)=>add(new THREE.BoxGeometry(w,h,d),m,x,y,z,p);
+const cyl=(p,r,l,m,x,y,z,axis='y',n=32)=>{const o=add(new THREE.CylinderGeometry(r,r,l,n),m,x,y,z,p);if(axis=='x')o.rotation.z=Math.PI/2;if(axis=='z')o.rotation.x=Math.PI/2;return o};
+function label(p,t,w,h,x,y,z,bg='#17191c',fg='#e8eef2'){const c=document.createElement('canvas');c.width=256;c.height=Math.round(256*h/w);const k=c.getContext('2d');k.fillStyle=bg;k.fillRect(0,0,256,c.height);k.fillStyle=fg;k.textAlign='center';k.textBaseline='middle';k.font='bold 40px sans-serif';k.fillText(t,128,c.height/2,240);add(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c),transparent:true}),x,y,z,p)}
+const parts=[];
+function part(name,out){const g=new THREE.Group();g.userData={name,out:new THREE.Vector3(...out),on:false};G.add(g);parts.push(g);return g}
+const pins=(p,x,y,w,n,z)=>{for(let i=0;i<n;i++)box(p,.05,.1,.08,gold,x-w/2+i*w/(n-1),y,z)};
+// module électronique générique
+function chip(name,out,x,y,w,h,text,col=blue){const g=part(name,out);box(g,w,h,.08,col,x,y,-.34);box(g,w*.7,h*.5,.14,black,x,y,-.25);label(g,text,w*.68,h*.45,x,y,-.175);pins(g,x,y-h/2+.04,w*.85,6,-.28);return g}
+// tuyauterie
+const copper=M(0xb8734a,.8,.3),zinc=M(0xaeb8bf,.7,.35),band=M(0x2598c4,.1,.5);
+let g=part('Tuyau et raccords',[0,-2.8,0]);cyl(g,.38,14,copper,0,-1.1,0,'x');[-4.15,4.15].forEach(x=>{cyl(g,.62,.55,brass,x,-1.1,0,'x',8);cyl(g,.5,.3,brass,x+Math.sign(x)*.4,-1.1,0,'x');cyl(g,.41,.15,M(0xf2f2f2),x+Math.sign(x)*.62,-1.1,0,'x')});
+[-5.9,5.9].forEach(x=>{cyl(g,.46,.45,zinc,x,-1.1,0,'x');[-.4,-1.8].forEach(y=>{box(g,.45,.5,.1,zinc,x,y,-.45);cyl(g,.12,.12,steel,x,y,-.37,'z')})});
+g=part('Capteur de débit UFM-02',[-2.5,-2,3]);cyl(g,.55,2,brass,-2,-1.1,0,'x');box(g,1.3,.45,.75,black,-2,-.45,0);label(g,'UFM-02',1.1,.3,-2,-.45,.38);
+g=part('Vanne motorisée 12V',[2.5,-2,3]);cyl(g,.55,1.6,brass,2,-1.1,0,'x');cyl(g,.2,.3,steel,2,-.52,0);box(g,1.3,.55,.85,M(0x8d99a3,.5,.4),2,-.15,0);label(g,'VANNE 12V',1.1,.3,2,-.15,.43);
+// boîtier
+function round(w,h,r,p){p=p||new THREE.Shape();const x=-w/2,y=-h/2;p.moveTo(x+r,y);p.lineTo(-x-r,y);p.quadraticCurveTo(-x,y,-x,y+r);p.lineTo(-x,-y-r);p.quadraticCurveTo(-x,-y,-x-r,-y);p.lineTo(x+r,-y);p.quadraticCurveTo(x,-y,x,-y-r);p.lineTo(x,y+r);p.quadraticCurveTo(x,y,x+r,y);return p}
+const slab=(p,sh,d,m,z)=>add(new THREE.ExtrudeGeometry(sh,{depth:d,bevelEnabled:true,bevelSize:.08,bevelThickness:.08,bevelSegments:4,curveSegments:16}),m,0,.55,z,p);
+g=part('Boîtier',[0,0,-3]);slab(g,round(7.3,5.2,.9),.12,navy,-.75);
+const wall=round(7.3,5.2,.9);wall.holes.push(round(7,4.9,.75,new THREE.Path()));slab(g,wall,1.3,navy,-.63);
+cyl(g,.3,.2,navy,1.8,3.3,0);cyl(g,.17,1.1,navy,1.8,3.9,0);add(new THREE.SphereGeometry(.17,16,16),navy,1.8,4.45,0,g);
+[-3.1,3.1].forEach(x=>{box(g,.35,.14,1.5,band,x,3.22,.05);box(g,.35,.14,1.5,band,x,-2.12,.05)});
+box(g,.45,.1,.18,steel,0,-2.14,0);
+const lid=part('Couvercle',[-9,.5,1]);slab(lid,round(7.3,5.2,.9),.25,navy,.75);
+[-3.1,3.1].forEach(x=>{box(lid,.35,5.1,.14,band,x,.55,1.1);[-1.7,2.8].forEach(y=>cyl(lid,.13,.12,steel,x+(x<0?-.36:.36),y,1.1,'z'))});
+box(lid,2,.32,.05,black,1.7,2.15,1.11);const ledOn=new THREE.MeshBasicMaterial({color:'#3ddc6a'}),ledVanne=new THREE.MeshBasicMaterial({color:'#4a1512'});
+[[ledOn,1.25,'MARCHE'],[ledVanne,2.2,'VANNE FERMÉE']].forEach(([m,x,t])=>{add(new THREE.SphereGeometry(.12,16,16),m,x,2.15,1.16,lid);label(lid,t,.85,.24,x,1.75,1.12,'rgba(0,0,0,0)')});
+const lc=document.createElement('canvas');lc.width=1000;lc.height=420;const k=lc.getContext('2d');k.strokeStyle=k.fillStyle='#35b5e0';k.lineWidth=18;k.lineCap='round';
+k.beginPath();k.moveTo(150,30);k.bezierCurveTo(190,110,265,160,265,245);k.arc(150,245,115,0,Math.PI);k.bezierCurveTo(35,160,110,110,150,30);k.stroke();
+[35,70].forEach(r=>{k.beginPath();k.arc(150,285,r,Math.PI*1.2,Math.PI*1.8);k.stroke()});k.fillStyle='#FF7A1A';k.beginPath();k.arc(150,295,14,0,7);k.fill();
+k.fillStyle='#fff';k.font='bold 150px sans-serif';k.fillText('QATRA',320,170);k.fillStyle='#35b5e0';k.fillText('SENSE',320,310);k.fillStyle='#fff';k.font='44px sans-serif';k.fillText('SMART WATER SHUTOFF',325,390);
+add(new THREE.PlaneGeometry(5,2.1),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(lc),transparent:true}),0,.2,1.12,lid);
+g=part('Carte PCB',[0,0,-1.2]);box(g,5.1,2.75,.08,green,0,1.6,-.43);for(let i=0;i<14;i++)box(g,.015,2.5,.005,M(0x2b9a63),-2.35+i*.36,1.6,-.387);
+chip('MT3608 (élévateur)',[-2.5,2,2],-1.95,2.65,.8,.45,'MT3608');
+chip('BMS 3S',[-.8,2.4,2],-.75,2.65,1.2,.45,'BMS 3S',green);
+g=part('3 piles 18650',[0,3,2.5]);box(g,1.7,1,.1,black,-1.65,1.6,-.33);[-2.18,-1.65,-1.12].forEach(x=>{cyl(g,.23,.9,blue,x,1.6,-.07);cyl(g,.09,.1,steel,x,2.09,-.07);label(g,'18650',.38,.16,x,1.6,.17,'#1f5fbf')});
+g=part('Régulateur L7805',[-2.5,-.2,2.5]);box(g,.4,.45,.18,black,-.25,1.95,-.25);box(g,.4,.25,.08,steel,-.25,2.28,-.3);[-.37,-.25,-.13].forEach(x=>box(g,.04,.28,.04,steel,x,1.6,-.3));label(g,'7805',.36,.2,-.25,1.95,-.155);
+chip('ESP32 (Wi-Fi intégré)',[0,.5,4],.75,1.75,.9,1.2,'ESP32',black);
+chip('Lecteur Micro SD + carte',[1,2.5,2.5],.75,2.72,.8,.4,'MICRO SD');
+chip('Module GSM',[2.8,1.8,2],1.95,2.5,.85,.7,'GSM',red);
+chip('Optocoupleur à transistor',[0,-.6,3],-.15,.75,.6,.4,'OPTO',black);
+g=part('Relais 12V',[2.8,-.3,2.5]);box(g,.85,.65,.4,blue,1.95,.75,-.18);label(g,'RELAIS 12V',.78,.24,1.95,.75,.025,'#1f5fbf');
+chip('Capteur de tension',[-2.8,-.8,2.5],-1.55,.65,.9,.45,'V SENSOR',red);
+g=part('Résistances',[1.6,-.5,4]);[.55,.75,.95].forEach(y=>{cyl(g,.07,.35,M(0xd8b98a),.8,y,-.3,'x');cyl(g,.075,.04,red,.74,y,-.3,'x');cyl(g,.075,.04,black,.86,y,-.3,'x');cyl(g,.015,.6,steel,.8,y,-.32,'x')});
+const info=$('s'),btns=parts.map(g=>{const b=document.createElement('button');b.textContent=g.userData.name;b.onclick=()=>set(g,!g.userData.on);$('list').appendChild(b);return b});
+function ui(){parts.forEach((g,i)=>btns[i].setAttribute('aria-pressed',g.userData.on));$('o').textContent=lid.userData.on?'Fermer le boîtier':'Ouvrir le boîtier'}
+function set(g,on){g.userData.on=on;info.textContent=g.userData.name+(on?' : retiré':' : remis en place');ui()}
+function all(on){parts.forEach(g=>g.userData.on=on);info.textContent=on?'Vue éclatée':'Assemblé';ui()}
+let fermee=false;$('w').onclick=()=>{fermee=!fermee;ledVanne.color.set(fermee?'#ff3b30':'#4a1512');$('w').textContent=fermee?'Ouvrir la vanne':'Fermer la vanne';$('w').setAttribute('aria-pressed',fermee);info.textContent=fermee?'Vanne fermée : LED rouge allumée':'Vanne ouverte : LED rouge éteinte'};
+$('o').onclick=()=>set(lid,!lid.userData.on);$('x').onclick=()=>all(true);$('r').onclick=()=>all(false);
+let rx=.2,ry=-.35,d=23,start=null,last=null;
+const ray=new THREE.Raycaster();
+v.onpointerdown=e=>{start=last=e;v.setPointerCapture(e.pointerId)};
+v.onpointermove=e=>{if(!last)return;ry+=(e.clientX-last.clientX)*.01;rx=Math.max(-1.2,Math.min(1.2,rx+(e.clientY-last.clientY)*.01));last=e};
+v.onpointerup=e=>{if(start&&Math.hypot(e.clientX-start.clientX,e.clientY-start.clientY)<6){const b=v.getBoundingClientRect();ray.setFromCamera({x:(e.clientX-b.left)/b.width*2-1,y:1-(e.clientY-b.top)/b.height*2},C);const h=ray.intersectObjects(G.children,true)[0];if(h)set(h.object.parent,!h.object.parent.userData.on)}start=last=null};
+v.onpointercancel=()=>start=last=null;
+$('p').onclick=()=>d=Math.max(8,d-2);$('m').onclick=()=>d=Math.min(40,d+2);
+const zero=new THREE.Vector3();
+function loop(){const w=v.clientWidth,h=v.clientHeight;R.setSize(w,h);C.aspect=w/h;C.updateProjectionMatrix();
+parts.forEach(g=>g.position.lerp(g.userData.on?g.userData.out:zero,.15));G.rotation.set(rx,ry,0);G.position.y=-.6;
+const wide=parts.filter(g=>g.userData.on).length>2?1.35:1;C.position.set(0,0,d*wide/Math.min(1,C.aspect*.85));R.render(S,C);requestAnimationFrame(loop)}
+ui();loop();
+</script>
+</body>
+</html>
